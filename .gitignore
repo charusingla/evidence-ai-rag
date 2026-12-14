@@ -4,11 +4,14 @@ ___pycache__/
 .pytest_cache/
 
 # Virtual Environment
-venv/
+.venv/
 
 # Environment Variables
 .env
 .env.*
+
+# Frontend dependencies
+node_modules/
 
 # IDE
 .vscode/
