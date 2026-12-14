@@ -1,0 +1,23 @@
+# Python
+___pycache__/
+*.pyc
+.pytest_cache/
+
+# Virtual Environment
+venv/
+
+# Environment Variables
+.env
+.env.*
+
+# IDE
+.vscode/
+
+# Local documents and databases
+data/
+*.db
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
