@@ -34,3 +34,17 @@ def test_upload_rejects_invalid_pdf():
         response = client.post("/documents/upload", files={"file": ("invalid_document.pdf", b"Invalid PDF content", "application/pdf")})
 
     assert response.status_code == 400
+
+def test_create_document_chunks():
+    app = create_app()
+    content = create_test_pdf()
+
+    with TestClient(app) as client:
+        response = client.post("/documents/chunks", files={"file": ("sample.pdf", content, "application/pdf")})
+
+    assert response.status_code == 200
+    chunks = response.json()
+    assert len(chunks) >= 1  # At least one chunk should be created
+    assert chunks[0]["filename"] == "sample.pdf"
+    assert chunks[0]["page_number"] == 1
+    assert "EvidenceAI" in chunks[0]["text"]
