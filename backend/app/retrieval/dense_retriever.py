@@ -6,7 +6,7 @@ from app.retrieval.vector_store import VectorStore
 
 class RetrievalResult(BaseModel):
     chunk: DocumentChunk
-    score: float = Field(ge=0)
+    score: float
 
 class DenseRetriever:
     def __init__(
