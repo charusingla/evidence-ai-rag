@@ -1,9 +1,10 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, UploadFile, Request
 
 from app.ingestion.parser import parse_pdf
 from app.ingestion.validator import DocumentValidationError, MAX_FILE_SIZE
 from app.ingestion.models import ParsedDocument, DocumentChunk
 from app.ingestion.chunker import chunk_document
+from app.services.indexing_service import IndexingResult
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -27,5 +28,25 @@ async def create_document_chunks(file: UploadFile = File(...)) -> list[DocumentC
         return chunk_document(parsed_document)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        await file.close()
+
+@router.post("/index", response_model=IndexingResult)
+async def index_document(
+    request: Request,
+    file: UploadFile = File(...),
+) -> IndexingResult:
+    try:
+        content = await file.read(MAX_FILE_SIZE + 1)
+        indexing_service = request.app.state.indexing_service
+        return indexing_service.index_document(
+            filename=file.filename or "",
+            content = content
+        )
+    except DocumentValidationError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
+        ) from exc
     finally:
         await file.close()
