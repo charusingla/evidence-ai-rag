@@ -91,3 +91,53 @@ def test_search_api_rejects_empty_query():
         }
     )
     assert response.status_code == 422
+
+def test_hybrid_rerank_search_api():
+    app = create_app()
+
+    chunk = DocumentChunk(
+        chunk_id="reranked-chunk-1",
+        document_id="doc-123",
+        filename="authentication.pdf",
+        page_number=3,
+        chunk_index=0,
+        text="AUTH_401 occurs when an access token is invalid."
+    )
+
+    mock_search_service = Mock()
+
+    mock_search_service.search.return_value = SearchResponse(
+        query="Why does AUTH_401 occur?",
+        strategy=SearchStrategy.HYBRID_RERANK,
+        results=[
+            SearchResult(
+                chunk=chunk,
+                score=8.5,
+                sources=["bm25", "dense"],
+            )
+        ]
+    )
+
+    app.state.search_service = mock_search_service
+    client = TestClient(app)
+
+    response = client.post(
+        "/search",
+        json={
+            "query": "Why does AUTH_401 occur?",
+            "strategy": "hybrid_rerank",
+            "top_k": 5,
+        }
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["strategy"] == "hybrid_rerank"
+    assert len(data["results"]) == 1
+
+    result = data["results"][0]
+
+    assert result["chunk"]["page_number"] == 3
+    assert result["chunk"]["filename"] == "authentication.pdf"
+    assert result["score"] == 8.5

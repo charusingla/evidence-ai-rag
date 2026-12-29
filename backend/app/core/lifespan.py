@@ -11,6 +11,7 @@ from app.retrieval.hybrid_retriever import HybridRetriever
 from app.storage.chunk_repository import ChunkRepository
 from app.services.indexing_service import IndexingService
 from app.services.search_service import SearchService
+from app.retrieval.reranker import CrossEncoderReranker
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -70,11 +71,18 @@ async def lifespan(app: FastAPI):
             chunk_repository=chunk_repository
         )
 
+        # Initialize Reranker service.
+        reranker = CrossEncoderReranker(
+            model_name=config.reranker_model,
+            batch_size=config.reranker_batch_size,
+        )
+
         # Initialize search service.
         search_service = SearchService(
             dense_retriever=dense_retriever,
             bm25_retriever=bm25_retriever,
-            hybrid_retriever=hybrid_retriever
+            hybrid_retriever=hybrid_retriever,
+            reranker=reranker
         )
 
         # 9. Register shared services.
@@ -85,6 +93,7 @@ async def lifespan(app: FastAPI):
         app.state.bm25_retriever = bm25_retriever
         app.state.hybrid_retriever = hybrid_retriever
         app.state.indexing_service = indexing_service
+        app.state.reranker = reranker
         app.state.search_service = search_service
 
         print(

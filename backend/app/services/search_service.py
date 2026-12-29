@@ -6,11 +6,13 @@ from app.ingestion.models import DocumentChunk
 from app.retrieval.dense_retriever import DenseRetriever
 from app.retrieval.bm25_retriever import BM25Retriever
 from app.retrieval.hybrid_retriever import HybridRetriever
+from app.retrieval.reranker import CrossEncoderReranker
 
 class SearchStrategy(str, Enum):
     DENSE = "dense"
     BM25 = "bm25"
     HYBRID = "hybrid"
+    HYBRID_RERANK = "hybrid_rerank"
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1)
@@ -37,10 +39,12 @@ class SearchService:
         dense_retriever: DenseRetriever,
         bm25_retriever: BM25Retriever,
         hybrid_retriever: HybridRetriever,
+        reranker: CrossEncoderReranker | None = None,
     ) -> None:
         self.dense_retriever = dense_retriever
         self.bm25_retriever = bm25_retriever
         self.hybrid_retriever = hybrid_retriever
+        self.reranker = reranker
 
     def search(
         self,
@@ -65,13 +69,33 @@ class SearchService:
             )
             sources = ["bm25"]
 
-        else:
+        elif request.strategy == SearchStrategy.HYBRID:
             results = self.hybrid_retriever.retrieve(
                 query = query,
                 top_k = request.top_k,
                 candidate_k=max(20, request.top_k)
             )
             sources = None
+
+        elif request.strategy == SearchStrategy.HYBRID_RERANK:
+            if self.reranker is None:
+                raise RuntimeError("Cross-encoder reranker is not initialized.")
+
+            candidate_k = max(20, request.top_k)
+            candidates = self.hybrid_retriever.retrieve(
+                query = query,
+                top_k = candidate_k,
+                candidate_k=candidate_k
+            )
+            results = self.reranker.rerank(
+                query = query,
+                candidates=candidates,
+                top_k = request.top_k,
+            )
+            sources = None
+
+        else:
+            raise ValueError("Unsupported Search Strategy.")
 
         return SearchResponse(
             query=query,
