@@ -17,5 +17,10 @@ class Settings(BaseModel):
         default=384,
         gt=0
     )
-
+    reranker_model: str = ("cross-encoder/ms-marco-MiniLM-L-6-v2")
+    reranker_batch_size: int = Field(
+        default=16,
+        gt=0
+    )
+    
 settings = Settings()
